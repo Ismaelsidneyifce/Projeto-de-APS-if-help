@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 // 1. IMPORTAR O ACTIVATEDROUTE
@@ -15,6 +15,7 @@ import { MatCardModule } from '@angular/material/card';
 import { ChamadosService } from '../../core/services/chamados';
 import { AuthService, UserPerfil } from '../../core/services/auth';
 import { ConfigurarLocaisService } from '../../core/services/configurar-locais';
+import { TriagemService, TriagemSugestao } from '../../core/services/triagem';
 import { Chamado, LocalCampus, TipoDemanda } from '../../core/modals/chamado';
 
 @Component({
@@ -37,6 +38,7 @@ export class AbrirChamado implements OnInit, OnDestroy {
   private chamadosService = inject(ChamadosService);
   private authService = inject(AuthService);
   private configurarLocaisService = inject(ConfigurarLocaisService);
+  private triagemService = inject(TriagemService);
   // 2. INJETAR A ROTA ATIVA
   private route = inject(ActivatedRoute);
 
@@ -54,6 +56,11 @@ export class AbrirChamado implements OnInit, OnDestroy {
   // 3. VARIÁVEIS DE CONTROLE DO QRCODE
   isQrCodeOriginal = false; // Indica se veio da rota do QRCode
   canalAtual: 'formulario' | 'qrcode' = 'formulario';
+
+  // Estado da triagem com IA (signals, para atualizar a tela sem depender do zone.js)
+  carregandoIa = signal(false);
+  sugestaoIa = signal<TriagemSugestao | null>(null);
+  erroIa = signal('');
 
   form = this.fb.nonNullable.group({
     lugar: ['', Validators.required],
@@ -178,6 +185,50 @@ export class AbrirChamado implements OnInit, OnDestroy {
       .replace(/\s+/g, '_');
   }
 
+  async sugerirComIa(): Promise<void> {
+    const valor = this.form.getRawValue();
+    const descricao = valor.descricao.trim();
+
+    if (descricao.length < 10) {
+      this.form.controls.descricao.markAsTouched();
+      return;
+    }
+    if (this.carregandoIa() || this.tiposDemanda.length === 0) return;
+
+    this.carregandoIa.set(true);
+    this.erroIa.set('');
+
+    try {
+      const sugestao = await this.triagemService.sugerir({
+        descricao,
+        local: valor.lugar,
+        ambiente: valor.ambiente,
+        tipos: this.tiposDemanda.map((t) => ({ nome: t.nome, descricao: t.descricao ?? '' })),
+      });
+
+      const chavesPrioridade = {
+        Baixa: 'baixa',
+        Média: 'media',
+        Alta: 'alta',
+        Crítica: 'critica',
+      } as const;
+
+      // Preenche o formulário; o usuário ainda pode trocar antes de enviar.
+      this.form.patchValue({
+        tipoProblema: sugestao.tipoDemanda,
+        prioridade: chavesPrioridade[sugestao.prioridade] ?? 'media',
+      });
+      this.sugestaoIa.set(sugestao);
+    } catch (error) {
+      this.sugestaoIa.set(null);
+      this.erroIa.set(
+        error instanceof Error ? error.message : 'Não foi possível gerar a sugestão agora.',
+      );
+    } finally {
+      this.carregandoIa.set(false);
+    }
+  }
+
   async salvar(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -233,6 +284,8 @@ export class AbrirChamado implements OnInit, OnDestroy {
         prioridade: 'media',
         responsavelId: [],
       });
+      this.sugestaoIa.set(null);
+      this.erroIa.set('');
     } catch (error) {
       console.error(error);
       alert('Erro ao registrar chamado.');

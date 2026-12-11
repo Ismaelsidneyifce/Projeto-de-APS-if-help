@@ -73,6 +73,53 @@ textarea {
 }
 
 /* =========================
+   TRIAGEM COM IA
+========================= */
+
+.ia-bloco {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+.ia-sugestao {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+
+  mat-icon {
+    flex-shrink: 0;
+  }
+
+  .ia-motivo {
+    margin: 4px 0;
+  }
+
+  small {
+    opacity: 0.8;
+  }
+}
+
+.ia-erro {
+  margin: 0;
+  color: var(--mat-sys-error);
+  font-size: 0.9rem;
+}
+
+/* =========================
    AÇÕES
 ========================= */
 

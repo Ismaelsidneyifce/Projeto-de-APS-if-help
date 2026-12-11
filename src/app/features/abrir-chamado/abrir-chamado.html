@@ -95,6 +95,40 @@
       }
     </mat-form-field>
 
+    <!-- TRIAGEM COM IA -->
+
+    <div class="ia-bloco">
+      <button
+        mat-stroked-button
+        type="button"
+        (click)="sugerirComIa()"
+        [disabled]="
+          carregandoIa() || tiposDemanda.length === 0 || form.controls.descricao.value.trim().length < 10
+        "
+      >
+        <mat-icon>{{ carregandoIa() ? 'hourglass_top' : 'auto_awesome' }}</mat-icon>
+        {{ carregandoIa() ? 'Analisando...' : 'Sugerir tipo e prioridade com IA' }}
+      </button>
+
+      @if (sugestaoIa(); as sugestao) {
+        <div class="ia-sugestao">
+          <mat-icon>auto_awesome</mat-icon>
+          <div>
+            <strong>Sugestão aplicada:</strong>
+            {{ sugestao.tipoDemanda }} · prioridade {{ sugestao.prioridade }}
+            @if (sugestao.motivo) {
+              <p class="ia-motivo">{{ sugestao.motivo }}</p>
+            }
+            <small>Você pode alterar os campos acima antes de enviar.</small>
+          </div>
+        </div>
+      }
+
+      @if (erroIa()) {
+        <p class="ia-erro">{{ erroIa() }}</p>
+      }
+    </div>
+
     <div class="actions">
       <button mat-button type="button" (click)="form.reset()">Cancelar</button>
 
